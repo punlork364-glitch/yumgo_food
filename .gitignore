@@ -1,0 +1,80 @@
+# Operating System files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# IDE & Editor files
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.suo
+*.user
+*.userossc
+*.sln.docstates
+
+# Node.js & Frontend dependencies/builds (yumgo, dashboard)
+node_modules/
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.vite/
+**/.vite/
+.cache/
+**/.cache/
+dist/
+**/dist/
+build/
+**/build/
+.next/
+**/.next/
+out/
+**/out/
+
+# Python & Backend (backend)
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+**/.venv/
+**/env/
+**/venv/
+.pytest_cache/
+**/.pytest_cache/
+.coverage
+htmlcov/
+*.sqlite3
+
+# Backend scratch/temporary scripts
+backend/scratch/
+**/scratch/
+
+# Environment & Secret files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env*.local
+**/.env
+!**/env.example
+!**/.env.example
+
+# Logs
+*.log
+logs/
+**/logs/

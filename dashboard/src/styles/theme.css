@@ -1,0 +1,31 @@
+:root {
+  /* Primary brand color (red accent) */
+  --color-primary: #E53935;
+  --color-primary-light: #F44336;
+  --color-primary-dark: #C62828;
+
+  /* Sidebar background */
+  --bg-sidebar: #1E1E2F;
+
+  /* Card background */
+  --bg-card: #FFFFFF;
+
+  /* Text colors */
+  --color-text-primary: #212121;
+  --color-text-secondary: #666666;
+
+  /* Border radius and shadows */
+  --border-radius: 8px;
+  --shadow-card: 0 2px 8px rgba(0,0,0,0.1);
+
+  /* Success / Error */
+  --color-success: #4CAF50;
+  --color-error: #F44336;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, sans-serif;
+  background-color: #F5F5F5;
+  color: var(--color-text-primary);
+}
