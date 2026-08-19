@@ -17,6 +17,7 @@ class Payment(BaseModel):
 
     order_id = Column(UUID(as_uuid=True), ForeignKey("orders.id"), nullable=False)
     payment_method_id = Column(UUID(as_uuid=True), ForeignKey("payment_methods.id"), nullable=False)
+    tran_id = Column(String(50), unique=True, index=True, nullable=True)
     amount_cents = Column(Integer, nullable=False)
     currency = Column(String(3), nullable=False, default="USD")
     status = Column(SqlEnum(PaymentStatus), nullable=False, default=PaymentStatus.PENDING)

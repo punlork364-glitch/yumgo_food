@@ -20,5 +20,6 @@ class CheckoutInitiateRequest(BaseModel):
 class CheckoutResponse(BaseModel):
     order_id: UUID
     payment_id: UUID
+    tran_id: str
     checkout_url: str
     form_payload: Dict[str, Any]

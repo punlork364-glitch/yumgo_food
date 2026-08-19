@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.repositories.base import BaseRepository
@@ -14,5 +14,11 @@ class PaymentRepository(BaseRepository[Payment]):
             select(Payment).where(Payment.order_id == order_id, Payment.deleted_at.is_(None))
         )
         return list(result.scalars().all())
+
+    async def get_by_tran_id(self, db: AsyncSession, tran_id: str) -> Optional[Payment]:
+        result = await db.execute(
+            select(Payment).where(Payment.tran_id == tran_id, Payment.deleted_at.is_(None))
+        )
+        return result.scalars().first()
 
 payment_repository = PaymentRepository()

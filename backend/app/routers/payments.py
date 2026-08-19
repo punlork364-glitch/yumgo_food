@@ -35,6 +35,7 @@ def _serialize_payment(p: Payment) -> dict:
         "deleted_at": p.deleted_at,
         "order_id": p.order_id,
         "payment_method_id": p.payment_method_id,
+        "tran_id": p.tran_id,
         "amount_cents": p.amount_cents,
         "currency": p.currency,
         "status": p.status,

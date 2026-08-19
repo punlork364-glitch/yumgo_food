@@ -3,20 +3,65 @@ import hashlib
 import base64
 import json
 import httpx
+import logging
+import secrets
+import string
 from datetime import datetime
 from typing import Dict, Any, Optional
 from app.core.config import settings
 from app.models.order import Order
 from app.models.payment import Payment
 
+logger = logging.getLogger("payway")
+
 
 class PayWayService:
     def __init__(self):
-        self.merchant_id = settings.PAYWAY_MERCHANT_ID
-        self.api_key = settings.PAYWAY_API_KEY
-        self.base_url = settings.PAYWAY_BASE_URL
-        self.return_url = settings.PAYWAY_RETURN_URL
-        self.callback_url = settings.PAYWAY_CALLBACK_URL
+        self.merchant_id = (settings.PAYWAY_MERCHANT_ID or "").strip().strip("'\"")
+        self.api_key = (settings.PAYWAY_API_KEY or "").strip().strip("'\"")
+        self.base_url = (settings.PAYWAY_BASE_URL or "").strip().strip("'\"")
+        self.return_url = (settings.PAYWAY_RETURN_URL or "").strip().strip("'\"")
+        self.callback_url = (settings.PAYWAY_CALLBACK_URL or "").strip().strip("'\"")
+
+    def validate_credentials(self) -> Dict[str, Any]:
+        """
+        Validate configured PayWay credentials to prevent Error Code 26 (Invalid Merchant Profile).
+        Checks if merchant_id or api_key are missing or set to placeholder values.
+        """
+        merchant_id = (self.merchant_id or "").strip().strip("'\"")
+        api_key = (self.api_key or "").strip().strip("'\"")
+        
+        placeholders = [
+            "fake_key_123456",
+            "your_payway_sandbox_api_key",
+            "your_api_key_here",
+            "dummy_key",
+            "change_me",
+            "placeholder"
+        ]
+
+        if not merchant_id:
+            return {"is_valid": False, "reason": "PAYWAY_MERCHANT_ID is empty or not configured."}
+        if not api_key:
+            return {"is_valid": False, "reason": "PAYWAY_API_KEY is empty or not configured."}
+        if any(p in api_key.lower() for p in placeholders):
+            return {
+                "is_valid": False,
+                "reason": "PAYWAY_API_KEY is set to a default placeholder value. Valid ABA PayWay Sandbox credentials are required."
+            }
+
+        return {"is_valid": True, "reason": "Credentials configured."}
+
+    def generate_tran_id(self) -> str:
+        """
+        Generate a unique, ABA PayWay compliant transaction ID.
+        Format: PAY + YYYYMMDDHHMMSS + 6-char random uppercase alphanumeric string.
+        Length: 23 characters (max 25).
+        Contains ONLY alphanumeric characters [A-Z0-9]. No hyphens, underscores, or special chars.
+        """
+        now_str = datetime.utcnow().strftime("%Y%m%d%H%M%S")
+        rand_suffix = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
+        return f"PAY{now_str}{rand_suffix}"
 
     def generate_hash(self, concat_str: str) -> str:
         """
@@ -31,25 +76,6 @@ class PayWayService:
         ).digest()
 
         return base64.b64encode(digest).decode("utf-8")
-
-    def uuid_to_tran_id(self, uid: Any) -> str:
-        """
-        Convert UUID to 22-char URL-safe base64 string to fit in PayWay's 25-char limit.
-        """
-        import uuid
-        if isinstance(uid, str):
-            uid = uuid.UUID(uid)
-        return base64.urlsafe_b64encode(uid.bytes).rstrip(b'=').decode('ascii')
-
-    def tran_id_to_uuid(self, tran_id: str) -> Any:
-        """
-        Convert 22-char URL-safe base64 string back to standard UUID object.
-        """
-        import uuid
-        # Add padding back
-        padding = '=' * (4 - len(tran_id) % 4)
-        decoded_bytes = base64.urlsafe_b64decode(tran_id + padding)
-        return uuid.UUID(bytes=decoded_bytes)
 
     def build_items_b64(self, order: Order) -> str:
         """
@@ -101,7 +127,9 @@ class PayWayService:
         # Amount must be a decimal string with 2 decimal places (USD dollars)
         amount = f"{payment.amount_cents / 100:.2f}"
         currency = "USD"
-        tran_id = self.uuid_to_tran_id(payment.id)
+        tran_id = payment.tran_id or self.generate_tran_id()
+        payment.tran_id = tran_id
+
         # return_url must be a plain URL (not base64-encoded)
         return_url = f"{self.return_url}?order_id={order.id}"
 
@@ -119,11 +147,13 @@ class PayWayService:
             + currency
         )
         hash_val = self.generate_hash(concat_str)
+        action_url = f"{self.base_url}/api/payment-gateway/v1/payments/purchase"
 
-        # Full payload for the hidden-form POST to PayWay hosted gateway.
-        # action_url is kept here so the frontend uses it as form.action,
-        # but it must NOT be submitted as a hidden form field — the frontend
-        # must exclude it when building <input type="hidden"> elements.
+        logger.info(
+            f"[PAYWAY] Creating payment | Environment: {getattr(settings, 'PAYWAY_ENVIRONMENT', 'sandbox')} | "
+            f"Transaction ID: {tran_id} | Amount: {amount} | Currency: {currency} | Merchant: {self.merchant_id}"
+        )
+
         payload = {
             "req_time": req_time,
             "merchant_id": self.merchant_id,
@@ -138,7 +168,7 @@ class PayWayService:
             "return_url": return_url,
             "callback_url": self.callback_url,
             "hash": hash_val,
-            "action_url": f"{self.base_url}/api/payment-gateway/v1/payments/purchase",
+            "action_url": action_url,
         }
 
         if payment_option:
@@ -164,16 +194,23 @@ class PayWayService:
 
         api_url = f"{self.base_url}/api/payment-gateway/v1/payments/check-transaction-2"
 
+        logger.info(f"[PAYWAY] Checking status for Transaction ID: {tran_id} at {api_url}")
+
         async with httpx.AsyncClient() as client:
             try:
                 response = await client.post(api_url, data=payload, timeout=10.0)
                 if response.status_code == 200:
-                    return response.json()
+                    res_json = response.json()
+                    logger.info(f"[PAYWAY] Status check response for {tran_id}: status={res_json.get('status')}")
+                    return res_json
                 else:
+                    logger.warning(f"[PAYWAY] Status check HTTP error {response.status_code} for {tran_id}")
                     return {"status": "error", "description": f"HTTP status {response.status_code}"}
             except Exception as e:
+                logger.error(f"[PAYWAY] Exception checking status for {tran_id}: {str(e)}")
                 return {"status": "error", "description": str(e)}
 
 
 payway_service = PayWayService()
+
 

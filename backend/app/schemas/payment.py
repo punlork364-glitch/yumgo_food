@@ -17,6 +17,7 @@ class PaymentUpdate(BaseModel):
 class PaymentResponse(BaseSchema):
     order_id: UUID
     payment_method_id: UUID
+    tran_id: Optional[str] = None
     amount_cents: int
     currency: str
     status: PaymentStatus
